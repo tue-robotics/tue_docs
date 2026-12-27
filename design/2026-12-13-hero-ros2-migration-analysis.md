@@ -1,6 +1,6 @@
 # HERO on ROS 2 Jazzy: remaining packages and hero_bringup analysis
 
-Date: 2026-12-13. Status: analysis, no decisions recorded yet.
+Date: 2026-12-13, progress updated 2026-12-27. Status: analysis, no decisions recorded yet.
 
 ## Open decisions
 
@@ -18,6 +18,46 @@ Date: 2026-12-13. Status: analysis, no decisions recorded yet.
 Still to verify on the robot: whether `tmc_talk_hoya_py` needs a proprietary TTS engine, and
 whether `hsrb_power_ecu` makes `battery_conversion_node` obsolete.
 
+## Progress (2026-12-27)
+
+Parts 1 and 2 are the analysis of 2026-12-13 and are left as they were. This section records what
+happened since.
+
+Migrated, with the package and its tue-env target on `master`:
+
+| Package(s) | Package PR | Target PRs |
+| --- | --- | --- |
+| `tue_msgs`, now `tue_interfaces` | [tue_msgs#13](https://github.com/tue-robotics/tue_msgs/pull/13) | [#613](https://github.com/tue-robotics/tue-env-targets/pull/613), [#614](https://github.com/tue-robotics/tue-env-targets/pull/614) |
+| `grammar_parser` | [grammar_parser#47](https://github.com/tue-robotics/grammar_parser/pull/47) | [#617](https://github.com/tue-robotics/tue-env-targets/pull/617) |
+| `head_ref_msgs`, now `head_ref_interfaces`, and `head_ref` | [head_ref#29](https://github.com/tue-robotics/head_ref/pull/29) | [#615](https://github.com/tue-robotics/tue-env-targets/pull/615), [#616](https://github.com/tue-robotics/tue-env-targets/pull/616) |
+| `text_to_speech`, split off `text_to_speech_interfaces` | [text_to_speech#27](https://github.com/tue-robotics/text_to_speech/pull/27), refactor [#24](https://github.com/tue-robotics/text_to_speech/pull/24) | [#618](https://github.com/tue-robotics/tue-env-targets/pull/618), [#619](https://github.com/tue-robotics/tue-env-targets/pull/619), [#620](https://github.com/tue-robotics/tue-env-targets/pull/620) |
+| `depthimage_to_navscan`, `depthimage_to_navscan_rgbd` | [depthimage_to_navscan#21](https://github.com/tue-robotics/depthimage_to_navscan/pull/21) | [#623](https://github.com/tue-robotics/tue-env-targets/pull/623) |
+
+`rgbd` was already on ament. [rgbd#92](https://github.com/tue-robotics/rgbd/pull/92) keeps the
+`rgbd::RosToRGBDComponent` that Part 2 relies on and adds the `ros_to_rgbd` executable for it.
+
+In progress:
+
+| Package(s) | Package PR | Target PRs |
+| --- | --- | --- |
+| `telegram_ros`, split off `telegram_ros_interfaces` | [telegram_ros#46](https://github.com/tue-robotics/telegram_ros/pull/46) (merged) | [#625](https://github.com/tue-robotics/tue-env-targets/pull/625) (merged), [#627](https://github.com/tue-robotics/tue-env-targets/pull/627) |
+| `node_alive`, split off `node_alive_interfaces` | [node_alive#19](https://github.com/tue-robotics/node_alive/pull/19) | [#621](https://github.com/tue-robotics/tue-env-targets/pull/621) (merged), [#622](https://github.com/tue-robotics/tue-env-targets/pull/622) |
+| `hmi_msgs`, now `hmi_interfaces`, and `hmi` | [hmi#57](https://github.com/tue-robotics/hmi/pull/57) | [#624](https://github.com/tue-robotics/tue-env-targets/pull/624) (merged), [#626](https://github.com/tue-robotics/tue-env-targets/pull/626) |
+| `image_recognition` (11 packages) | [image_recognition#303](https://github.com/tue-robotics/image_recognition/pull/303) | [#609](https://github.com/tue-robotics/tue-env-targets/pull/609) |
+| `people_recognition` (4 packages) | [people_recognition#71](https://github.com/tue-robotics/people_recognition/pull/71) | none yet |
+
+The script rerun on tue-env-targets `master` (`5b529ef3`) gives 342 targets, 42 git packages on
+ament and **82 still catkin**. 18 of those 82 have a migration branch. The script reads each
+`package.xml` at today's branch tips, so rerunning it on `fb6f97e` also gives 82 catkin rather than
+the 90 below.
+
+With the drop and replace decisions below left out, the new layer 0, the packages that can be ported
+now, is: `action_server_msgs`, `bmm_ros`, `dragonfly_speech_recognition`, `ed_navigation_msgs`,
+`ed_people_recognition_msgs`, `ed_perception_models`, `ed_perception_msgs`, `ed_robocup_msgs`,
+`ed_sensor_integration_msgs`, `hero_description`, `picovoice_msgs`, `robocup_knowledge` (13
+dependents), `test_tools`, `topological_action_planner_msgs`, `tue_manipulation_msgs`. `hero_bridge`
+moved from layer 2 to layer 1, but it still waits for the HSR ROS 2 targets.
+
 ## Part 1: what is left to migrate
 
 ### Method
@@ -26,8 +66,9 @@ The tree is walked from the robot and dev-PC targets `hero1`, `hero2` and `hero-
 come from tue-env-targets `master` (`fb6f97e`). Each `ros` target is resolved to its Jazzy source,
 the same way `tue-install` does, and its `package.xml` dependencies are followed (`test_depend`
 included, as `TUE_ENV_INSTALL_TEST_DEPEND=true`). A package counts as migrated when its
-Jazzy-resolved `package.xml` uses `ament_*`. The script is `walk.py` (in the session scratchpad;
-regenerate if needed).
+Jazzy-resolved `package.xml` uses `ament_*`. The script is
+[`2026-12-13-hero-ros2-migration-walk.py`](2026-12-13-hero-ros2-migration-walk.py), next to this
+document; its docstring shows how to run it.
 
 Result: **337 targets**. Of those, 96 are apt packages, 35 git packages are already on ament, and
 **90 git packages are still catkin**.
@@ -44,12 +85,12 @@ should fix that.
 | `catkin_lint_cmake` | Drop. 23 packages list it as a test_depend; each port replaces it with `ament_cmake_lint_cmake`. |
 | `tue_filesystem` | Drop. Replaced by `std::filesystem` (used by `ed_sensor_integration`, `ed_perception`). |
 | `ed_msgs` | Already `ed_interfaces`. ROS 1 dependents just rename. |
-| `navigation` fork: `voxel_grid`, `costmap_2d`, `nav_core`, `base_local_planner`, `dwa_local_planner`; `cb_base_navigation`, `cb_base_navigation_msgs` | Replace with Nav2 (see `2026-09-15-nav2-navigation-migration-design.md`). |
+| `navigation` fork: `voxel_grid`, `costmap_2d`, `nav_core`, `base_local_planner`, `dwa_local_planner`; `cb_base_navigation`, `cb_base_navigation_msgs` | Replace with Nav2 (see the Nav2 design in [tue_docs#11](https://github.com/tue-robotics/tue_docs/pull/11)). |
 | `gmapping` (apt `slam-gmapping`) | Replace with `slam_toolbox` (apt; Toyota's `hsrb_mapping` already has an HSR config). |
 | `executive_smach` fork: `smach`, `smach_msgs`, `smach_ros` | Open executive decision. **New input:** `ros-jazzy-smach`, `ros-jazzy-smach-ros` and `ros-jazzy-executive-smach` are now apt binaries, so "keep smach" may just mean "use upstream" with no fork to port. |
 | `ed_tmc_collision(_msgs)` | Deprecated for ROS 2 (ed_tmc_collision#8). The target has `default: source: null`, but **`hero_bridge` still depends on `ed_tmc_collision_msgs`** (its `plan_node`). |
 
-In progress: `image_recognition` (11 packages), PR image_recognition#303 plus #304.
+In progress: `image_recognition` (11 packages), PR image_recognition#303 plus tue-env-targets#609.
 
 ### Migration order (packages to port, with the decisions above applied)
 
